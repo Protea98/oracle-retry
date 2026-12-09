@@ -21,22 +21,36 @@ LOOP_SECONDS = 14 * 60
 GAP = 60
 
 
+KEYS = ("user", "fingerprint", "tenancy", "region")
+
+
 def load_config():
+    """Builds the OCI config from the secrets, tolerating extra text or swapped secrets. Prints names only."""
+    raw_cfg, raw_key = os.environ.get("OCI_CONFIG", ""), os.environ.get("OCI_KEY", "")
+    if "PRIVATE KEY" in raw_cfg and "PRIVATE KEY" not in raw_key:
+        print("Note: OCI_CONFIG and OCI_KEY look swapped; using them the other way round.")
+        raw_cfg, raw_key = raw_key, raw_cfg
+    values = {}
+    for line in raw_cfg.replace("\r", "").splitlines():
+        if "=" in line:
+            k, v = line.split("=", 1)
+            k = k.strip().lower()
+            if k in KEYS and v.strip():
+                values[k] = v.strip()
+    missing = [k for k in KEYS if k not in values]
+    key_ok = "BEGIN" in raw_key and "PRIVATE KEY" in raw_key
+    print(f"Config check: found {sorted(values)}; missing {missing}; private key looks {'OK' if key_ok else 'WRONG'}")
+    if missing or not key_ok:
+        print("Fix the secrets in Settings -> Secrets and variables -> Actions, then the next run will pick them up.")
+        sys.exit(1)
     cfg_dir = pathlib.Path.home() / ".oci"
     cfg_dir.mkdir(exist_ok=True)
     key_path = cfg_dir / "key.pem"
-    key_path.write_text(os.environ["OCI_KEY"].strip() + "\n")
+    key_path.write_text(raw_key.strip() + "\n")
     key_path.chmod(0o600)
-    lines = []
-    for line in os.environ["OCI_CONFIG"].strip().splitlines():
-        if line.strip().startswith("key_file"):
-            continue
-        lines.append(line.strip())
-    lines.append(f"key_file={key_path}")
-    if not any(l.startswith("[") for l in lines):
-        lines.insert(0, "[DEFAULT]")
-    (cfg_dir / "config").write_text("\n".join(lines) + "\n")
-    return oci.config.from_file(str(cfg_dir / "config"))
+    cfg = {**values, "key_file": str(key_path)}
+    oci.config.validate_config(cfg)
+    return cfg
 
 
 def user_data():
