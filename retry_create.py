@@ -28,7 +28,7 @@ KEYS = ("user", "fingerprint", "tenancy", "region")
 def fix_pem(raw):
     """Rebuilds a private key whose line breaks were lost (pasted as one line)."""
     raw = raw.replace("\r", "").strip()
-    m = re.search(r"-----BEGIN ([A-Z ]*PRIVATE KEY)-----(.*?)-----END \\1-----", raw, re.S)
+    m = re.search(r"-----BEGIN ([A-Z ]*PRIVATE KEY)-----(.*?)-----END \1-----", raw, re.S)
     if not m:
         return None
     body = re.sub(r"\s+", "", m.group(2))
@@ -49,6 +49,9 @@ def load_config():
             values[k] = m.group(1)
     pem = fix_pem(raw_key)
     missing = [k for k in KEYS if k not in values]
+    tok, gem = os.environ.get("SERVER_GITHUB_TOKEN", "").strip(), os.environ.get("GEMINI_KEY", "").strip()
+    print(f"Token check: SERVER_GITHUB_TOKEN {'looks OK' if tok.startswith(('github_pat_', 'ghp_')) else 'LOOKS WRONG'};"
+          f" GEMINI_KEY {'set' if len(gem) >= 30 else 'LOOKS WRONG'}")
     print(f"Config check: found {sorted(values)}; missing {missing}; "
           f"private key {'OK' if pem else 'NOT FOUND'} (OCI_KEY is {len(raw_key)} characters)")
     if missing or not pem:
