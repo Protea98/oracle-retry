@@ -1,7 +1,7 @@
 """Turbo retry: keeps trying to create the free Oracle server every 60 seconds.
 
 Each GitHub Actions run loops for ~14 minutes (about 14 attempts); a new run starts every 15 minutes,
-so it tries around the clock. Tries 2 OCPU / 12 GB first, then 1 OCPU / 6 GB.
+so it tries around the clock. Only tries 2 OCPU / 12 GB.
 Stops for good (disables its own workflow) once the server exists. Never prints keys or tokens.
 """
 import base64
@@ -16,7 +16,7 @@ import oci
 
 NAME = "agents-server"
 SHAPE = "VM.Standard.A1.Flex"
-SIZES = [(2, 12), (1, 6)]
+SIZES = [(2, 12)]
 ROOT = pathlib.Path(__file__).resolve().parent
 LOOP_SECONDS = 14 * 60
 GAP = 60
