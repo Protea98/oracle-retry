@@ -19,7 +19,7 @@ SHAPE = "VM.Standard.A1.Flex"
 SIZES = [(2, 12)]
 ROOT = pathlib.Path(__file__).resolve().parent
 LOOP_SECONDS = 14 * 60
-GAP = 60
+GAP = 150  # Oracle throttles calls closer than ~2 minutes apart
 
 
 KEYS = ("user", "fingerprint", "tenancy", "region")
@@ -72,6 +72,11 @@ def user_data():
     tpl = tpl.replace("PASTE_GITHUB_TOKEN_HERE", os.environ["SERVER_GITHUB_TOKEN"].strip())
     tpl = tpl.replace("PASTE_GEMINI_KEY_HERE", os.environ["GEMINI_KEY"].strip())
     return base64.b64encode(tpl.encode()).decode()
+
+
+def start_next_run():
+    # Hand over to a fresh run straight away, so retries never stop even if GitHub's timer is late.
+    subprocess.run(["gh", "workflow", "run", "oracle-retry.yml", "--ref", "main"], check=False)
 
 
 def disable_self():
@@ -134,7 +139,8 @@ def main():
                 print(f"Oracle error {e.status}: {e.code}")
                 sys.exit(1)
         time.sleep(GAP)
-    print(f"No capacity after {attempt} attempts this run; next run starts shortly.")
+    print(f"No capacity after {attempt} attempts this run; starting the next run now.")
+    start_next_run()
 
 if __name__ == "__main__":
     main()

@@ -3,7 +3,7 @@ name: Oracle server retry (turbo)
 on:
   workflow_dispatch:
   schedule:
-    - cron: "*/15 * * * *"   # a new run every 15 minutes; each run tries every 60 seconds for ~14 minutes
+    - cron: "*/15 * * * *"   # a new run every 15 minutes; each run tries every 2.5 minutes for ~14 minutes, then starts the next run itself
 
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install --quiet oci
-      - name: Try to create the server (every 60 seconds)
+      - name: Try to create the server
         env:
           OCI_CONFIG: ${{ secrets.OCI_CONFIG }}
           OCI_KEY: ${{ secrets.OCI_KEY }}
