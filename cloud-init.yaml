@@ -1,0 +1,20 @@
+#cloud-config
+# Paste this whole file into Oracle when creating the server
+# (Advanced options -> Management -> Initialization script -> Paste cloud-init script).
+# Replace the two PASTE_... values first. Nothing else needs changing.
+package_update: true
+packages:
+  - python3
+  - python3-pip
+  - python3-venv
+  - git
+  - ffmpeg
+  - cron
+write_files:
+  - path: /opt/agents/.env
+    permissions: "0600"
+    content: |
+      GITHUB_TOKEN=PASTE_GITHUB_TOKEN_HERE
+      GEMINI_KEY=PASTE_GEMINI_KEY_HERE
+runcmd:
+  - bash -c 'set -a; . /opt/agents/.env; set +a; git clone "https://x-access-token:${GITHUB_TOKEN}@github.com/Protea98/agents.git" /opt/agents/repo && bash /opt/agents/repo/server/bootstrap.sh'

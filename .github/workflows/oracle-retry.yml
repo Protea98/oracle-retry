@@ -1,0 +1,33 @@
+name: Oracle server retry (turbo)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/15 * * * *"   # a new run every 15 minutes; each run tries every 60 seconds for ~14 minutes
+
+permissions:
+  contents: read
+  actions: write             # lets it switch itself off after success
+
+concurrency:
+  group: oracle-retry
+  cancel-in-progress: false
+
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 17
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet oci
+      - name: Try to create the server (every 60 seconds)
+        env:
+          OCI_CONFIG: ${{ secrets.OCI_CONFIG }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+          SERVER_GITHUB_TOKEN: ${{ secrets.SERVER_GITHUB_TOKEN }}
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: python retry_create.py
