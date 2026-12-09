@@ -7,6 +7,7 @@ Stops for good (disables its own workflow) once the server exists. Never prints 
 import base64
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import time
@@ -24,29 +25,39 @@ GAP = 60
 KEYS = ("user", "fingerprint", "tenancy", "region")
 
 
+def fix_pem(raw):
+    """Rebuilds a private key whose line breaks were lost (pasted as one line)."""
+    raw = raw.replace("\r", "").strip()
+    m = re.search(r"-----BEGIN ([A-Z ]*PRIVATE KEY)-----(.*?)-----END \\1-----", raw, re.S)
+    if not m:
+        return None
+    body = re.sub(r"\s+", "", m.group(2))
+    lines = [body[i:i + 64] for i in range(0, len(body), 64)]
+    return f"-----BEGIN {m.group(1)}-----\n" + "\n".join(lines) + f"\n-----END {m.group(1)}-----\n"
+
+
 def load_config():
-    """Builds the OCI config from the secrets, tolerating extra text or swapped secrets. Prints names only."""
+    """Builds the OCI config from the secrets, whatever the paste format. Prints names only, never values."""
     raw_cfg, raw_key = os.environ.get("OCI_CONFIG", ""), os.environ.get("OCI_KEY", "")
     if "PRIVATE KEY" in raw_cfg and "PRIVATE KEY" not in raw_key:
         print("Note: OCI_CONFIG and OCI_KEY look swapped; using them the other way round.")
         raw_cfg, raw_key = raw_key, raw_cfg
     values = {}
-    for line in raw_cfg.replace("\r", "").splitlines():
-        if "=" in line:
-            k, v = line.split("=", 1)
-            k = k.strip().lower()
-            if k in KEYS and v.strip():
-                values[k] = v.strip()
+    for k in KEYS:
+        m = re.search(rf"(?<![a-z_]){k}\s*=\s*(\S+)", raw_cfg, re.I)
+        if m:
+            values[k] = m.group(1)
+    pem = fix_pem(raw_key)
     missing = [k for k in KEYS if k not in values]
-    key_ok = "BEGIN" in raw_key and "PRIVATE KEY" in raw_key
-    print(f"Config check: found {sorted(values)}; missing {missing}; private key looks {'OK' if key_ok else 'WRONG'}")
-    if missing or not key_ok:
+    print(f"Config check: found {sorted(values)}; missing {missing}; "
+          f"private key {'OK' if pem else 'NOT FOUND'} (OCI_KEY is {len(raw_key)} characters)")
+    if missing or not pem:
         print("Fix the secrets in Settings -> Secrets and variables -> Actions, then the next run will pick them up.")
         sys.exit(1)
     cfg_dir = pathlib.Path.home() / ".oci"
     cfg_dir.mkdir(exist_ok=True)
     key_path = cfg_dir / "key.pem"
-    key_path.write_text(raw_key.strip() + "\n")
+    key_path.write_text(pem)
     key_path.chmod(0o600)
     cfg = {**values, "key_file": str(key_path)}
     oci.config.validate_config(cfg)
